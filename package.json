@@ -1,0 +1,24 @@
+{
+  "name": "mascotball",
+  "version": "1.0.0",
+  "description": "Mascotball: street basketball played by people in mascot costumes. Solo, shared keyboard and online.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "build": "node build.js",
+    "test": "node test/online.test.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "socket.io-client": "^4.8.4",
+    "three": "^0.187.0"
+  }
+}
