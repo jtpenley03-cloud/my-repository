@@ -21,7 +21,10 @@ var ROSTER = [
   { id: "orbit", name: "Orbit", kind: "Alien", rar: "legend", st: [6, 8, 10, 5], cd: 14, pow: "Black hole", txt: "Opens a black hole that drags opponents in and flings the ball back to Orbit." },
   { id: "regal", name: "King Regal", kind: "Lion", rar: "legend", st: [7, 9, 7, 9], cd: 13, pow: "Royal slam", txt: "Takes off from anywhere for a 3-point dunk. Without the ball, a roar flattens everyone near." },
   { id: "patch", name: "Patch", kind: "Scarecrow", rar: "legend", st: [8, 7, 8, 6], cd: 13, pow: "Leaf dash", txt: "Bursts forward in a swirl of leaves, then keeps a huge speed boost for one whole possession." },
-  { id: "flurry", name: "Flurry", kind: "Snowman", rar: "legend", st: [5, 6, 9, 8], cd: 12, pow: "Snow hook", txt: "Needs the ball. A hook shot nobody can block. Undefended it goes in 100% from inside the arc and 80% from outside. Defended, 70% inside and 60% outside." }
+  { id: "flurry", name: "Flurry", kind: "Snowman", rar: "legend", st: [5, 6, 9, 8], cd: 12, pow: "Snow hook", txt: "Needs the ball. A hook shot nobody can block. Undefended it goes in 100% from inside the arc and 80% from outside. Defended, 70% inside and 60% outside." },
+  // big: long reach, so blocks, contests and rebounds come from further away. up: extra height of the costume head
+  { id: "stretch", name: "Stretch", kind: "Giraffe", rar: "mythic", st: [5, 9, 5, 12], cd: 14, pow: "Snatch block", big: 1, up: 0.85, txt: "Press it on any opponent\u2019s shot. From anywhere on the court he leaps up, snatches the ball out of the air and lands at full sprint.", pas: "Long reach. He blocks, rebounds and contests shots from further away than anyone." },
+  { id: "cinder", name: "Cinder", kind: "Phoenix", rar: "mythic", st: [8, 8, 12, 6], cd: 15, pow: "Heat check", txt: "Catches fire for 8 seconds. The green window is far bigger from any spot, and every basket adds 4 more seconds.", pas: "Cold-blooded. Moving and tight defence shrink the green window only half as much." }
 ];
 var BY = Object.fromEntries(ROSTER.map((m) => [m.id, m]));
 
@@ -62,11 +65,27 @@ var DUNKS = [
   { id: "honey", name: "Honey dip", rar: "legend", d: 0.76, h: 1.2, range: 4, pow: 0.5, fl: 14, up: 0.42, hang: 0.8, txt: "Arm through the rim to the elbow, then hangs there.", legs: L0, k: [[0, 0.35, 1.1, -0.3], [0.5, 0.1, 2.6, -0.3], [0.78, 0, 3.3, -0.2], [1, 0.64, 2.55, -0.03]] },
   { id: "flip", name: "Front flip", rar: "legend", d: 0.96, h: 1.35, range: 4.4, pow: 0.3, fl: 18, both: 1, flip: PI * 2, txt: "A full somersault, then two hands. Only a mascot would try it.", legs: [-1.9, 2.1, -1.9, 2.1], k: [[0, 0.4, 1.3, 0], [0.3, 0.34, 1.5, 0], [0.65, 0.34, 1.6, 0], [0.86, -0.05, 3.05, 0], [1, 0.62, 2.87, 0]] }
 ];
+var CELS = [
+  { id: "pump", name: "Fist pump", rar: "common", txt: "Short, sharp and straight back on defence." },
+  { id: "flex", name: "Flex", rar: "common", txt: "Both arms, for everyone at the fence." },
+  { id: "arms", name: "Arms up", rar: "common", txt: "Arms to the sky, holding it." },
+  { id: "shimmy", name: "Shimmy", rar: "rare", txt: "All shoulders." },
+  { id: "salute", name: "Salute", rar: "rare", txt: "Feet together, hand to the brow." },
+  { id: "cold", name: "Cold blood", rar: "rare", txt: "Taps the veins in the forearm." },
+  { id: "nap", name: "Nap time", rar: "epic", txt: "Puts the defence to bed." },
+  { id: "bow", name: "Take a bow", rar: "epic", txt: "Thank you, thank you." },
+  { id: "archer", name: "Archer", rar: "epic", txt: "Draws it back and lets one fly." },
+  { id: "crown", name: "Crown me", rar: "legend", txt: "Sets the crown on, then opens up to the crowd." },
+  { id: "moon", name: "Moon slide", rar: "legend", txt: "Walks forward, goes backward." },
+  { id: "robot", name: "The robot", rar: "legend", txt: "Stiff joints, perfect timing." },
+  { id: "bflip", name: "Backflip", rar: "legend", txt: "In the full costume. Do not try this in yours." }
+];
+var CB = Object.fromEntries(CELS.map((a) => [a.id, a]));
 var JB = Object.fromEntries(JUMPERS.map((a) => [a.id, a]));
 var DB = Object.fromEntries(DUNKS.map((a) => [a.id, a]));
 var cleanLoad = (l) => {
   const o = l && typeof l === "object" ? l : {}, ok = (t, v, d) => typeof v === "string" && Object.hasOwn(t, v) ? v : d;
-  return { js: ok(JB, o.js, "base"), open: ok(DB, o.open, "one"), traf: ok(DB, o.traf, "two") };
+  return { js: ok(JB, o.js, "base"), open: ok(DB, o.open, "one"), traf: ok(DB, o.traf, "two"), cel: ok(CB, o.cel, "pump") };
 };
 
 // src/logic.js
@@ -84,11 +103,12 @@ var GR = 20;
 var ARC = 8.4;
 var TICK = 1 / 60;
 var DIFF = {
-  rookie: { n: "Rookie", spread: 0.2, spd: 0.8, react: 0.3, steal: 0.3, pw: 0.25, dr: 0.35, lag: 2.6, lvl: 1, win: 100 },
-  pro: { n: "Pro", spread: 0.11, spd: 0.92, react: 0.6, steal: 0.6, pw: 0.6, dr: 0.8, lag: 5, lvl: 2, win: 160 },
-  star: { n: "All-star", spread: 0.055, spd: 1, react: 0.85, steal: 0.95, pw: 1.2, dr: 1.3, lag: 9, lvl: 4, win: 240 }
+  // green: chance an average shooter greens an open shot. slop: how far off the rest are. fool: how easily its dribble moves beat a real person.
+  rookie: { n: "Rookie", green: 0.1, slop: 0.25, fool: 0.45, spd: 0.8, react: 0.3, steal: 0.3, pw: 0.25, dr: 0.35, lag: 2.6, lvl: 1, win: 100 },
+  pro: { n: "Pro", green: 0.22, slop: 0.17, fool: 0.65, spd: 0.92, react: 0.6, steal: 0.6, pw: 0.6, dr: 0.8, lag: 5, lvl: 2, win: 160 },
+  star: { n: "All-star", green: 0.38, slop: 0.115, fool: 0.85, spd: 1, react: 0.85, steal: 0.95, pw: 1.2, dr: 1.3, lag: 9, lvl: 4, win: 240 }
 };
-var FX = ["flutter", "slide", "ram", "tongue", "quake", "spikes", "magnet", "ice", "fire", "leaf", "hook"];
+var FX = ["flutter", "slide", "ram", "tongue", "quake", "spikes", "magnet", "ice", "fire", "leaf", "hook", "arm", "snat", "push", "heat", "cel"];
 var MOVES = { cross: { n: "Crossover", d: 0.32 }, behind: { n: "Behind the back", d: 0.38 }, tween: { n: "Between the legs", d: 0.36 }, spin: { n: "Spin move", d: 0.46 }, step: { n: "Step back", d: 0.4 }, hesi: { n: "Hesitation", d: 0.36 } };
 var MK = Object.keys(MOVES);
 var DK = DUNKS.map((d) => d.id);
@@ -149,7 +169,7 @@ function createMatch(o) {
 }
 function randomLoad(lv) {
   const a = [["common"], ["common", "rare"], ["rare", "epic"], ["epic", "legend"]][clamp(lv - 1, 0, 3)], f = (l) => pick(l.filter((q) => a.includes(q.rar))).id;
-  return { js: f(JUMPERS), open: f(DUNKS), traf: f(DUNKS) };
+  return { js: f(JUMPERS), open: f(DUNKS), traf: f(DUNKS), cel: f(CELS) };
 }
 function place(team) {
   S.teams.forEach((T, t) => T.forEach((p, i) => {
@@ -162,7 +182,7 @@ function place(team) {
     p.dx = d;
     p.dz = 0;
     p.stun = p.ch = p.beat = p.hold = p.burst = 0;
-    p.dunk = p.mv = null;
+    p.dunk = p.mv = p.leap = null;
     p.ai = {};
     p.fx = {};
   }));
@@ -214,7 +234,7 @@ function stun(p, t, kx = 0, kz = 0, ky = 0) {
   if (S.b.own === p) loose(-p.dx * 2 + kx * 0.3, 5, -p.dz * 2 + kz * 0.3);
   p.stun = Math.max(p.stun, t);
   p.ch = 0;
-  p.dunk = p.mv = null;
+  p.dunk = p.mv = p.leap = null;
   p.hold = 0;
   p.vx += kx;
   p.vz += kz;
@@ -234,17 +254,18 @@ function contest(p) {
   const [hx, hz] = to(p, hoop(p));
   for (const q of opp(p)) {
     if (q.stun || q.beat > 0.15) continue;
-    const d = dist(p, q);
+    const d = dist(p, q) * (q.m.big ? 0.68 : 1);
     if (d > 2.5) continue;
     const [x, z] = to(p, q), f = x * hx + z * hz;
-    c = Math.max(c, clamp(1 - (d - 0.75) / 1.75, 0, 1) * (f > -0.2 ? 1 : 0.5) * (q.y > 0.25 ? 1.15 : 0.85));
+    c = Math.max(c, clamp(1 - (d - 0.75) / 1.75, 0, 1) * (f > -0.2 ? 1 : 0.5) * (q.y > 0.25 || q.m.big ? 1.15 : 0.85));
   }
-  return Math.min(1, c);
+  return Math.min(1, c) * (p.m.id === "cinder" ? 0.5 : 1);
 }
 function shotWindow(p) {
   const z = ZONES[zoneOf(p)], j = JB[p.load.js], c = contest(p) * (1 - (j.hard || 0));
   let w = z.w * (0.62 + stat(p, 2) * 0.065) * j.win * (1 - 0.62 * c);
-  if (p.mvg > 2.5) w *= 0.78;
+  if (p.mvg > 2.5) w *= p.m.id === "cinder" ? 0.89 : 0.78;
+  if (p.fx.heat > 0) w *= 2.4;
   if (p.step > 0) w *= 1.3;
   else if (p.got < 0.9) w *= 1.18;
   if (p.ink) w *= 0.35;
@@ -362,7 +383,8 @@ function dribble(p, mx, mz) {
     const d = dist(p, q);
     if (d > 2.5 || q.stun || q.fx.spikes > 0) continue;
     let c = 0.42 + (stat(p, 0) - stat(q, 0)) * 0.03 + (q.sw > 0 || q.stl > 0.3 ? 0.25 : 0) + (q.y > 0.2 ? 0.2 : 0) - p.spam * 0.16 + (k === "hesi" ? 0.05 : 0);
-    if (R() < clamp(c, 0.1, 0.9)) {
+    const hk = inputOf(q) && !inputOf(p) ? p.team && S.o.foe !== "friend" ? S.D.fool : 0.65 : 1;
+    if (R() < clamp(c, 0.1, 0.9) * hk) {
       if (k !== "hesi" && R() < 0.2 + stat(p, 0) * 0.012) {
         stun(q, 1.25, vx * 0.12, vz * 0.12);
         p.ank++;
@@ -487,7 +509,25 @@ function snowHook(p) {
   ev("shot", 0);
 }
 var locked = (b) => b.shot && (b.shot.fire || b.shot.hook && b.shot.live);
+var snatchable = (p) => S.b.shot && S.b.shot.live && S.b.shot.team !== p.team && !locked(S.b);
+function leap(p) {
+  const b = S.b, up = Math.max(0, b.vy), disc = b.vy * b.vy + 2 * GR * Math.max(0, b.y - RY - 0.1), ttr = (b.vy + Math.sqrt(disc)) / GR, d = clamp(Math.min(0.3, ttr - 0.05), 0.06, 0.3);
+  p.fx.arm = 0;
+  p.fx.snat = d;
+  p.leap = { t: 0, d, x0: p.x, y0: p.y, z0: p.z, tx: clamp(b.x + b.vx * d, -CX, CX), tz: clamp(b.z + b.vz * d, -CZ, CZ), ty: Math.max(0.6, b.y + b.vy * d - GR * d * d / 2 - 2.95 * 1.1), bx: b.x + b.vx * d, bz: b.z + b.vz * d };
+  p.gnd = false;
+  p.ch = 0;
+  face(p, { x: p.leap.tx, z: p.leap.tz });
+  ev("leap", p.x, p.y, p.z);
+}
 var PW = {
+  stretch: { quick: 1, u(p) {
+    if (snatchable(p)) leap(p);
+    else p.fx.arm = 1.4;
+  }, ai: (p) => snatchable(p) || S.b.own && S.b.own.team !== p.team && S.b.own.ch > 0 },
+  cinder: { u(p) {
+    p.fx.heat = 8;
+  }, ai: (p) => S.b.own === p && hd(p) < 15 },
   patch: { u(p) {
     p.fx.leaf = 25;
     p.had = S.b.own?.team === p.team;
@@ -609,7 +649,7 @@ var PW = {
   }, ai: (p) => S.b.own === p || foeBall(p, 4, 2) }
 };
 function power(p) {
-  if (p.cd > 0 || p.stun || p.dunk || p.hold || S.ph !== "play" || p.fx.leaf > 0 || PW[p.m.id].needsBall && S.b.own !== p) return;
+  if (p.cd > 0 || p.stun || p.dunk || p.leap || p.hold || S.ph !== "play" || p.fx.leaf > 0 || PW[p.m.id].needsBall && S.b.own !== p) return;
   p.cd = p.m.cd;
   PW[p.m.id].u(p);
   ev("power", p.x, p.z);
@@ -621,11 +661,23 @@ function scored(t, pts, by, kind, perfect, id) {
   S.ph = "dead";
   S.pt = 1.9;
   S.win = t;
-  for (const p of S.pl) p.fx.leaf = 0;
-  ev("score", t, kind || "");
+  for (const p of S.pl) p.fx.leaf = p.fx.push = 0;
+  if (by && by.fx.heat > 0) by.fx.heat = Math.min(12, by.fx.heat + 4);
+  ev("score", t, kind || "", perfect ? 1 : 0);
+  if (perfect && by && by.team === t && !by.stun) {
+    by.fx.cel = 1.85;
+    ev("green", S.pl.indexOf(by));
+  }
   const dn = id && DB[id].name;
   ev("call", kind === "mega" ? "Royal " + dn.toLowerCase() : kind === "poster" ? "Poster, " + dn.toLowerCase() : kind === "dunk" ? dn : kind === "fire" ? "Fireball, +" + pts : kind === "hook" ? "Snow hook, " + pts + " points" : perfect ? pts > 2 ? "Swish, 3 points" : "Swish" : pts > 2 ? "3 points" : "Bucket");
   if (S.ot) S.over = true;
+}
+var ZG = { paint: 1.25, mid: 1.1, corner: 1, three: 0.9, deep: 0.5, half: 0.2 };
+function aim(p, D) {
+  const w = shotWindow(p), g = clamp(D.green * (0.55 + stat(p, 2) * 0.065) * ZG[w.z] * (1 - 0.85 * w.con) * (p.fx.heat > 0 ? 2 : 1) * (p.mvg > 2.5 ? 0.8 : 1), 0.02, 0.85);
+  if (p.fx.fire > 0 || R() < g) return w.c + rnd() * w.w * 0.5;
+  const off = w.w + 0.012 + Math.abs(rnd()) * D.slop * (1 + w.con * 0.9) + R() * D.slop * 0.3;
+  return clamp(w.c + off * (R() < 0.55 ? -1 : 1), 0.12, 1.17);
 }
 function think(p, dt) {
   const b = S.b, I = { mx: 0, mz: 0 }, d = dirOf(p.team), H = hoop(p), q = b.own, T = S.teams[p.team], D = p.team && S.o.foe !== "friend" || S.o.auto ? S.D : DIFF.pro, foe = near(p, opp(p)), gap = dist(foe, p), A = p.ai;
@@ -639,7 +691,7 @@ function think(p, dt) {
     }
   };
   const spot = (r, a) => [H.x - d * r * Math.cos(a), clamp(r * Math.sin(a), -8.9, 8.9)];
-  if (p.cd <= 0 && per(D.pw * 1.6) && PW[p.m.id].ai(p)) I.power = 1;
+  if (p.cd <= 0 && per(D.pw * (PW[p.m.id].quick ? 6 : 1.6)) && PW[p.m.id].ai(p)) I.power = 1;
   if (q === p) {
     const hdist = hd(p);
     A.held = (A.held || 0) + dt;
@@ -663,7 +715,7 @@ function think(p, dt) {
     const arrive = !rim && hyp(g2[0] - p.x, g2[1] - p.z) < 0.5, open = gap > 2.4 || foe.stun || foe.beat > 0;
     if (arrive || A.held > 5.5 && hdist < 11 || open && hdist < 9.6 && hdist > 4 && per(0.55 + (p.step > 0 ? 3 : 0)) || p.fx.fire > 0 && hdist < 12) {
       I.act = 1;
-      A.rel = clamp(ZONES[zoneOf(p)].c + rnd() * D.spread * 1.7, 0.2, 1.1);
+      A.rel = aim(p, D);
       return I;
     }
     go(g2[0], g2[1]);
@@ -726,9 +778,10 @@ function think(p, dt) {
   I.look = man === q ? q : b;
   const dq = dist(p, q);
   if (man === q) {
-    if ((q.ch || q.dunk) && dq < 2.3 && p.gnd && per(q.dunk ? 8 * D.react : 5.5 * D.react)) I.jump = 1;
+    const B = p.m.big ? 1.5 : 1;
+    if ((q.ch || q.dunk) && dq < (p.m.big ? 3.2 : 2.3) && p.gnd && per((q.dunk ? 8 : 5.5) * D.react * B)) I.jump = 1;
     if (dq < 1.5 && !q.ch && per(D.steal * 1.3)) I.act = 1;
-  } else if (q.dunk && dq < 2.6 && p.gnd && per(5 * D.react)) I.jump = 1;
+  } else if ((q.dunk || p.m.big && q.ch) && dq < (p.m.big ? 3.4 : 2.6) && p.gnd && per(5 * D.react * (p.m.big ? 1.8 : 1))) I.jump = 1;
   return I;
 }
 var press = (k, a, on) => {
@@ -810,6 +863,13 @@ function step(state, dt = TICK) {
     p.spam = Math.max(0, p.spam - dt * 0.75);
     p.got += dt;
     if (live && !(p.fx.leaf > 0)) p.cd = Math.max(0, p.cd - dt);
+    if (p.fx.push > 0 && b.own !== p) p.fx.push = 0;
+    if (p.armed && !(p.fx.arm > 0) && !p.leap) p.cd = Math.min(p.cd, 2.5);
+    p.armed = p.fx.arm > 0;
+    if (p.armed && !p.stun && !p.dunk && live && snatchable(p)) {
+      leap(p);
+      p.armed = false;
+    }
     if (p.fx.leaf > 0) {
       const o = b.own;
       if (o && o.team === p.team) p.had = true;
@@ -828,6 +888,7 @@ function step(state, dt = TICK) {
     if (p.ch) spd *= 0.12;
     if (p.fx.flutter > 0) spd *= 1.2;
     if (p.fx.leaf > 0) spd *= 1.65;
+    if (p.fx.push > 0) spd *= 1.6;
     if (p.burst > 0 && !p.mv) spd *= 1.28;
     if (p.beat > 0) spd *= 0.22;
     for (const e of S.ent) if (e.k === "ink" && e.team !== p.team && dist(p, e) < 2.7 && p.y < 2) {
@@ -838,7 +899,7 @@ function step(state, dt = TICK) {
       const f = Math.exp(-3.5 * dt);
       p.vx *= f;
       p.vz *= f;
-    } else if (!p.dunk) {
+    } else if (!p.dunk && !p.leap) {
       if (I.power) power(p);
       if (I.jump) jump(p);
       if (I.dr) dribble(p, I.mx, I.mz);
@@ -867,7 +928,7 @@ function step(state, dt = TICK) {
         p.vz = m.vz * f;
         if (u >= 1) p.mv = null;
       } else if (!p.dunk) {
-        const ac = (p.gnd ? 44 : 9) * (p.fx.leaf > 0 ? 1.5 : 1) * dt, ex = I.mx * spd - p.vx, ez = I.mz * spd - p.vz, l = hyp(ex, ez);
+        const ac = (p.gnd ? 44 : p.fx.push > 0 ? 24 : 9) * (p.fx.leaf > 0 || p.fx.push > 0 ? 1.5 : 1) * dt, ex = I.mx * spd - p.vx, ez = I.mz * spd - p.vz, l = hyp(ex, ez);
         if (p.gnd || il > 0.1) {
           const c = Math.min(1, ac / (l || 1));
           p.vx += ex * c;
@@ -920,7 +981,34 @@ function step(state, dt = TICK) {
         ev("hit", q.x, q.y, q.z);
       }
     }
-    if (p.dunk) {
+    if (p.leap) {
+      const n = p.leap;
+      n.t += dt;
+      const u = clamp(n.t / n.d, 0, 1), s = 1 - (1 - u) ** 2;
+      p.x = lerp(n.x0, n.tx, s);
+      p.z = lerp(n.z0, n.tz, s);
+      p.y = lerp(n.y0, n.ty, s);
+      p.vx = p.vy = p.vz = 0;
+      p.gnd = false;
+      if (u >= 1 || !snatchable(p)) {
+        const ok = snatchable(p);
+        p.leap = null;
+        p.fx.snat = 0;
+        if (ok) {
+          give(p);
+          p.blk++;
+          p.safe = 1.1;
+          p.fx.push = 3.8;
+          p.vx = dirOf(p.team) * 8;
+          p.dx = dirOf(p.team);
+          p.dz = 0;
+          p.vy = -1;
+          ev("call", "Snatch block");
+          ev("block");
+          ev("snatch", p.x, p.y + 2.9, p.z);
+        }
+      }
+    } else if (p.dunk) {
       const n = p.dunk, a = DB[n.id];
       n.t += dt;
       const u = clamp(n.t / n.d, 0, 1), s = u < 0.9 ? u / 0.9 : 1;
@@ -929,9 +1017,9 @@ function step(state, dt = TICK) {
       p.y = lerp(n.y0, n.ty, s) + Math.sin(u * PI2) * (a.h + (n.mega ? 0.6 : 0));
       p.vx = p.vy = p.vz = 0;
       if (!n.mega) {
-        for (const q of opp(p)) if (p.dunk && !q.gnd && !q.stun && !n.tried.has(q) && u > 0.15 && u < 0.92 && dist(q, p) < 1.25 && Math.abs(q.y - p.y) < 1.5) {
+        for (const q of opp(p)) if (p.dunk && !q.gnd && !q.stun && !n.tried.has(q) && u > 0.15 && u < 0.92 && dist(q, p) < (q.m.big ? 1.9 : 1.25) && Math.abs(q.y - p.y) < 1.7) {
           n.tried.add(q);
-          if (R() < clamp(0.52 + (stat(q, 3) - stat(p, 3)) * 0.035, 0.15, 0.8) * (1 - a.pow)) {
+          if (R() < clamp(0.52 + (q.m.big ? 0.12 : 0) + (stat(q, 3) - stat(p, 3)) * 0.035, 0.15, 0.8) * (1 - a.pow)) {
             loose(-p.dx * 6, 4, -p.dz * 6);
             q.blk++;
             q.sw = 0.4;
@@ -1070,6 +1158,7 @@ function heldLocal(p) {
     if (m.k === "step") return [0.42, y, s * 0.38];
     return [0.45, 0.95 + 0.35 * Math.sin(PI2 * u), h * 0.42];
   }
+  if (!p.gnd && p.fx.push > 0) return [0.2, 2.85, 0];
   if (p.gnd && !p.stun) {
     const run = hyp(p.vx, p.vz) > 0.6, s = Math.abs(Math.cos(p.dr * (run ? 1 : 0.9)));
     return [run ? 0.5 : 0.32, BR + 0.02 + s * (run ? 1.02 : 0.95), h * (run ? 0.36 : 0.44)];
@@ -1202,11 +1291,13 @@ function ballStep(dt, live) {
   if (b.shot && b.shot.live && b.shot.t > 2.8) b.shot.live = false;
   if (!live) return;
   for (const p of S.pl) {
-    if (p === b.no || p.stun || p.dunk || p.hold) continue;
+    if (p === b.no || p.stun || p.dunk || p.hold || p.leap) continue;
     const d = dist(b, p), dy = b.y - (p.y + 1.5);
     if (b.shot && b.shot.live) {
       if (p.team === b.shot.team || p.gnd || locked(b)) continue;
-      if ((b.vy > 0 || b.y < 3.1) && d < 0.85 && Math.abs(dy) < 1.75) {
+      if (p.leap) continue;
+      const big = p.m.big;
+      if ((b.vy > 0 || b.y < (big ? 3.7 : 3.1)) && d < (big ? 1.5 : 0.85) && Math.abs(dy) < (big ? 2.3 : 1.75)) {
         const o = dirOf(b.shot.team);
         b.vx = -o * (5 + R() * 3);
         b.vz = (R() - 0.5) * 6;
@@ -1223,7 +1314,7 @@ function ballStep(dt, live) {
       }
       continue;
     }
-    const rch = b.to ? b.to === p ? 1.15 : p.team === b.to.team ? 0 : 0.62 : 0.95;
+    const rch = b.to ? b.to === p ? 1.15 : p.team === b.to.team ? 0 : 0.62 : p.m.big ? 1.2 : 0.95;
     if (hyp(d, dy * 0.62) < rch) {
       if (b.to && p.team !== b.to.team) {
         ev("call", "Intercepted");
