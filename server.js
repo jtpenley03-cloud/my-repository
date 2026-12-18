@@ -17,6 +17,7 @@ var ROSTER = [
   { id: "brrutus", name: "Brrutus", kind: "Yeti", rar: "epic", st: [5, 6, 7, 9], cd: 12, pow: "Deep freeze", txt: "Locks the closest opponent in a block of ice for over 2 seconds." },
   { id: "boo", name: "Boo", kind: "Ghost", rar: "epic", st: [8, 7, 7, 3], cd: 10, pow: "Vanish", txt: "With the ball, vanishes and reappears nearer the hoop. Without it, appears beside the ball and takes it." },
   { id: "tank", name: "Tank", kind: "Turtle", rar: "epic", st: [4, 4, 8, 9], cd: 13, pow: "Shell wall", txt: "Plants a giant shell for 5 seconds. Opponents and their shots bounce off it." },
+  { id: "slink", name: "Slink", kind: "Snake", rar: "epic", st: [9, 6, 7, 4], cd: 15, pow: "Slithery dribbles", txt: "For 8 seconds every dribble move is quicker, chains with almost no wait and is far more likely to break ankles." },
   { id: "ember", name: "Ember", kind: "Dragon", rar: "legend", st: [7, 8, 9, 7], cd: 12, pow: "Fireball", txt: "Sets the ball alight. The next shot cannot miss or be blocked, and scores 1 extra." },
   { id: "orbit", name: "Orbit", kind: "Alien", rar: "legend", st: [6, 8, 10, 5], cd: 14, pow: "Black hole", txt: "Opens a black hole that drags opponents in and flings the ball back to Orbit." },
   { id: "regal", name: "King Regal", kind: "Lion", rar: "legend", st: [7, 9, 7, 9], cd: 13, pow: "Royal slam", txt: "Takes off from anywhere for a 3-point dunk. Without the ball, a roar flattens everyone near." },
@@ -24,7 +25,8 @@ var ROSTER = [
   { id: "flurry", name: "Flurry", kind: "Snowman", rar: "legend", st: [5, 6, 9, 8], cd: 12, pow: "Snow hook", txt: "Needs the ball. A hook shot nobody can block. Undefended it goes in 100% from inside the arc and 80% from outside. Defended, 70% inside and 60% outside." },
   // big: long reach, so blocks, contests and rebounds come from further away. up: extra height of the costume head
   { id: "stretch", name: "Stretch", kind: "Giraffe", rar: "mythic", st: [5, 9, 5, 12], cd: 14, pow: "Snatch block", big: 1, up: 0.85, txt: "Press it on any opponent\u2019s shot. From anywhere on the court he leaps up, snatches the ball out of the air and lands at full sprint.", pas: "Long reach. He blocks, rebounds and contests shots from further away than anyone." },
-  { id: "cinder", name: "Cinder", kind: "Phoenix", rar: "mythic", st: [8, 8, 12, 6], cd: 15, pow: "Heat check", txt: "Catches fire for 8 seconds. The green window is far bigger from any spot, and every basket adds 4 more seconds.", pas: "Cold-blooded. Moving and tight defence shrink the green window only half as much." }
+  { id: "cinder", name: "Cinder", kind: "Phoenix", rar: "mythic", st: [8, 8, 12, 6], cd: 15, pow: "Heat check", txt: "Catches fire for 8 seconds. The green window is far bigger from any spot, and every basket adds 4 more seconds.", pas: "Cold-blooded. Moving and tight defence shrink the green window only half as much." },
+  { id: "slack", name: "Slack", kind: "Snake", rar: "mythic", st: [9, 7, 9, 7], cd: 16, pow: "Slither and spin", txt: "For 8 seconds his dribbles are quicker and break ankles. Press power again while you have the ball and he spins into a jump shot nobody can stop. It goes in from anywhere, but he only gets 2 a game. Slink\u2019s older brother." }
 ];
 var BY = Object.fromEntries(ROSTER.map((m) => [m.id, m]));
 
@@ -108,7 +110,9 @@ var DIFF = {
   pro: { n: "Pro", green: 0.22, slop: 0.17, fool: 0.65, spd: 0.92, react: 0.6, steal: 0.6, pw: 0.6, dr: 0.8, lag: 5, lvl: 2, win: 160 },
   star: { n: "All-star", green: 0.38, slop: 0.115, fool: 0.85, spd: 1, react: 0.85, steal: 0.95, pw: 1.2, dr: 1.3, lag: 9, lvl: 4, win: 240 }
 };
-var FX = ["flutter", "slide", "ram", "tongue", "quake", "spikes", "magnet", "ice", "fire", "leaf", "hook", "arm", "snat", "push", "heat", "cel"];
+var FX = ["flutter", "slide", "ram", "tongue", "quake", "spikes", "magnet", "ice", "fire", "leaf", "hook", "arm", "snat", "push", "heat", "cel", "slith", "spinj"];
+var SPIN = { d: 0.6, up: 0.28, uses: 2 };
+var canSpin = (p) => p.m.id === "slack" && p.spins > 0 && p.fx.slith > 0 && p.fx.slith < 7.75 && !(p.fx.spinj > 0) && !p.stun && !p.dunk && !p.hold;
 var MOVES = { cross: { n: "Crossover", d: 0.32 }, behind: { n: "Behind the back", d: 0.38 }, tween: { n: "Between the legs", d: 0.36 }, spin: { n: "Spin move", d: 0.46 }, step: { n: "Step back", d: 0.4 }, hesi: { n: "Hesitation", d: 0.36 } };
 var MK = Object.keys(MOVES);
 var DK = DUNKS.map((d) => d.id);
@@ -141,7 +145,7 @@ var face = (p, q) => {
   p.dz = z;
 };
 function newPlayer(id, team, i, lvl = 1) {
-  return { m: BY[id], team, i, lvl, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dx: dirOf(team), dz: 0, hand: 1, gnd: true, stun: 0, stun0: 0, cd: BY[id].cd * 0.4, fx: {}, ch: 0, chT: 0, dunk: null, hold: 0, mv: null, mvc: 0, spam: 0, burst: 0, beat: 0, step: 0, got: 9, stl: 0, safe: 0, sw: 0, ai: {}, pts: 0, blk: 0, ste: 0, ank: 0, flair: 0, tx: 0, ty: 0, tz: 0, dr: 0, hum: null, name: "", load: cleanLoad() };
+  return { m: BY[id], team, i, lvl, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dx: dirOf(team), dz: 0, hand: 1, gnd: true, stun: 0, stun0: 0, cd: BY[id].cd * 0.4, fx: {}, ch: 0, chT: 0, dunk: null, hold: 0, mv: null, mvc: 0, spam: 0, burst: 0, beat: 0, step: 0, got: 9, stl: 0, safe: 0, sw: 0, ai: {}, pts: 0, blk: 0, ste: 0, ank: 0, flair: 0, tx: 0, ty: 0, tz: 0, dr: 0, sj: null, spins: id === "slack" ? SPIN.uses : 0, hum: null, name: "", load: cleanLoad() };
 }
 function createMatch(o) {
   const mk = (l, t) => l.map((d, i) => Object.assign(newPlayer(d.id, t, i, d.lvl), { hum: d.hum || null, name: d.name || "", load: cleanLoad(d.load) }));
@@ -161,7 +165,7 @@ function createMatch(o) {
     ent: [],
     eid: 1,
     ev: [],
-    b: { x: 0, y: 3, z: 0, vx: 0, vy: 0, vz: 0, own: null, last: null, shot: null, no: null, noT: 0, to: null, fire: false, snow: false, idle: 0 }
+    b: { x: 0, y: 3, z: 0, vx: 0, vy: 0, vz: 0, own: null, last: null, shot: null, no: null, noT: 0, to: null, fire: false, snow: false, spin: false, idle: 0 }
   };
   tip();
   ev("call", "Tip-off");
@@ -182,14 +186,14 @@ function place(team) {
     p.dx = d;
     p.dz = 0;
     p.stun = p.ch = p.beat = p.hold = p.burst = 0;
-    p.dunk = p.mv = p.leap = null;
+    p.dunk = p.mv = p.leap = p.sj = null;
     p.ai = {};
     p.fx = {};
   }));
 }
 function tip() {
   place(-1);
-  Object.assign(S.b, { x: 0, y: 1.6, z: 0, vx: 0, vy: 0, vz: 0, own: null, shot: null, to: null, fire: false, snow: false, no: null, idle: 0 });
+  Object.assign(S.b, { x: 0, y: 1.6, z: 0, vx: 0, vy: 0, vz: 0, own: null, shot: null, to: null, fire: false, snow: false, spin: false, no: null, idle: 0 });
   S.ph = "ready";
   S.pt = 1.2;
   S.tipping = true;
@@ -198,7 +202,7 @@ function give(p) {
   const b = S.b;
   b.own = p;
   b.shot = b.to = null;
-  b.fire = b.snow = false;
+  b.fire = b.snow = b.spin = false;
   b.last = p.team;
   p.safe = 0.5;
   p.ch = 0;
@@ -229,8 +233,10 @@ function loose(vx, vy, vz, no) {
   b.vz = vz;
   b.idle = 0;
 }
+var sure = (q) => !!q && !!(q.dunk && q.dunk.mega || q.sj);
 function stun(p, t, kx = 0, kz = 0, ky = 0) {
-  if (p.dunk && p.dunk.mega) return;
+  if (S.dev?.god && inputOf(p)) return;
+  if (sure(p)) return;
   if (S.b.own === p) loose(-p.dx * 2 + kx * 0.3, 5, -p.dz * 2 + kz * 0.3);
   p.stun = Math.max(p.stun, t);
   p.ch = 0;
@@ -280,7 +286,7 @@ function arcTo(b, tx, ty, tz, extra) {
   b.vz = (tz - b.z) / T;
 }
 function shoot(p) {
-  const b = S.b, h = hoopOf(p.team), d = hd(p), m = meter(p), q = shotWindow(p), e = Math.max(0, Math.abs(m - q.c) - q.w), fire = p.fx.fire > 0, perfect = e === 0, [ux, uz] = to(p, hoop(p));
+  const b = S.b, h = hoopOf(p.team), d = hd(p), m = meter(p), q = shotWindow(p), e = Math.max(0, Math.abs(m - q.c) - q.w), fire = p.fx.fire > 0, perfect = e === 0 || !!(S.dev?.green && inputOf(p)), [ux, uz] = to(p, hoop(p));
   let len = 0, lat = 0;
   if (!fire && !perfect) {
     len = (e * 2.1 + 0.1) * (m < q.c ? -1 : 1) + rnd() * q.con * 0.3;
@@ -370,23 +376,28 @@ function dribble(p, mx, mz) {
     vz = sz * g * spd * 1.02 + hz * 2.4;
     p.hand = 0;
   }
-  const old = p.handS ?? -1;
+  const SL = p.fx.slith > 0, OB = p.m.id === "slack", md = MOVES[k].d * (SL ? 0.76 : 1), old = p.handS ?? -1;
   let nw = old;
   if (k !== "hesi") nw = -old;
-  p.mv = { k, t: 0, d: MOVES[k].d, vx, vz, h0: old };
+  if (SL) {
+    vx *= 1.18;
+    vz *= 1.18;
+  }
+  p.mv = { k, t: 0, d: md, vx, vz, h0: old };
   p.handS = nw;
-  p.mvc = MOVES[k].d + 0.14;
+  p.mvc = md + (SL ? 0.015 : 0.14);
   p.lastMv = k;
   p.burst = k === "hesi" ? 0.9 : 0.4;
   ev("move", k);
   for (const q of opp(p)) {
     const d = dist(p, q);
-    if (d > 2.5 || q.stun || q.fx.spikes > 0) continue;
-    let c = 0.42 + (stat(p, 0) - stat(q, 0)) * 0.03 + (q.sw > 0 || q.stl > 0.3 ? 0.25 : 0) + (q.y > 0.2 ? 0.2 : 0) - p.spam * 0.16 + (k === "hesi" ? 0.05 : 0);
+    if (d > (SL ? 3.1 : 2.5) || q.stun || q.fx.spikes > 0) continue;
+    let c = (SL ? OB ? 0.7 : 0.78 : 0.42) + (stat(p, 0) - stat(q, 0)) * 0.03 + (q.sw > 0 || q.stl > 0.3 ? 0.25 : 0) + (q.y > 0.2 ? 0.2 : 0) - p.spam * (SL ? 0.02 : 0.16) + (k === "hesi" ? 0.05 : 0);
     const hk = inputOf(q) && !inputOf(p) ? p.team && S.o.foe !== "friend" ? S.D.fool : 0.65 : 1;
-    if (R() < clamp(c, 0.1, 0.9) * hk) {
-      if (k !== "hesi" && R() < 0.2 + stat(p, 0) * 0.012) {
+    if (R() < clamp(c, 0.1, SL ? 0.97 : 0.9) * hk) {
+      if ((SL || k !== "hesi") && !(q.up > 0) && R() < (SL ? OB ? 0.55 : 0.72 : 0.2 + stat(p, 0) * 0.012)) {
         stun(q, 1.25, vx * 0.12, vz * 0.12);
+        q.up = 2.1;
         p.ank++;
         ev("call", "Ankle breaker");
         ev("hit", q.x, q.y, q.z);
@@ -397,7 +408,7 @@ function dribble(p, mx, mz) {
 }
 function act(p) {
   const b = S.b;
-  if (p.stun || p.dunk || p.hold) return;
+  if (p.stun || p.dunk || p.hold || p.sj) return;
   if (b.own === p) {
     if (canDunk(p)) startDunk(p);
     else if (!p.ch) {
@@ -413,7 +424,7 @@ function act(p) {
   p.stl = 0.7;
   p.sw = 0.3;
   const q = b.own;
-  if (q && q.team !== p.team && dist(p, q) < 1.65 && Math.abs(q.y - p.y) < 1.2 && !q.dunk) {
+  if (q && q.team !== p.team && dist(p, q) < 1.65 && Math.abs(q.y - p.y) < 1.2 && !q.dunk && !q.sj) {
     face(p, q);
     if (q.fx.spikes > 0) return stun(p, 0.9, -p.dx * 5, -p.dz * 5, 3);
     if (q.safe > 0) return;
@@ -508,6 +519,53 @@ function snowHook(p) {
   b.shot = { by: p, team: p.team, pts: out ? 3 : 2, live: true, fire: false, hook: made ? "in" : "out", perfect: made, t: 0 };
   ev("shot", 0);
 }
+function spinShot(p) {
+  const d = hd(p);
+  p.spins--;
+  p.ch = 0;
+  p.mv = null;
+  p.mvc = SPIN.d;
+  p.fx.spinj = SPIN.d;
+  p.sj = { t: 0, pts: d > ARC ? 3 : 2, up: !p.gnd };
+  p.vx *= 0.4;
+  p.vz *= 0.4;
+  ev("spin", S.pl.indexOf(p));
+}
+function spinStep(p, dt) {
+  const b = S.b, n = p.sj, [ux, uz] = to(p, hoop(p));
+  n.t += dt;
+  p.dx = ux;
+  p.dz = uz;
+  const f = Math.exp(-5 * dt);
+  p.vx *= f;
+  p.vz *= f;
+  if (!n.up && n.t >= SPIN.up) {
+    n.up = true;
+    p.vy = 6;
+    p.gnd = false;
+    ev("jump");
+  }
+  if (n.t < SPIN.d) return;
+  const d = hd(p);
+  p.sj = null;
+  p.fx.spinj = p.fx.slith = 0;
+  b.own = null;
+  b.x = p.x;
+  b.z = p.z;
+  b.y = p.y + 3.1;
+  arcTo(b, hoopOf(p.team), RY, 0, 1.1 + d * 0.16);
+  b.no = p;
+  b.noT = 0.5;
+  b.last = p.team;
+  b.fire = b.snow = false;
+  b.spin = true;
+  b.idle = 0;
+  b.to = null;
+  b.shot = { by: p, team: p.team, pts: n.pts, live: true, fire: false, hook: "in", spin: true, perfect: true, t: 0 };
+  p.sw = 0.5;
+  ev("shot", 1);
+  ev("fb", S.pl.indexOf(p), p.spins ? "Spin shot, " + p.spins + " left" : "Spin shot, last one", 1);
+}
 var locked = (b) => b.shot && (b.shot.fire || b.shot.hook && b.shot.live);
 var snatchable = (p) => S.b.shot && S.b.shot.live && S.b.shot.team !== p.team && !locked(S.b);
 function leap(p) {
@@ -521,6 +579,17 @@ function leap(p) {
   ev("leap", p.x, p.y, p.z);
 }
 var PW = {
+  slink: { u(p) {
+    p.fx.slith = 8;
+    p.mvc = 0;
+    p.spam = 0;
+  }, ai: (p) => S.b.own === p && dist(near(p, opp(p)), p) < 6 },
+  slack: { u(p) {
+    p.fx.slith = 8;
+    p.mvc = 0;
+    p.spam = 0;
+    if (p.spins) ev("call", p.spins + " spin shot" + (p.spins > 1 ? "s" : "") + " ready");
+  }, ai: (p) => S.b.own === p && dist(near(p, opp(p)), p) < 7 },
   stretch: { quick: 1, u(p) {
     if (snatchable(p)) leap(p);
     else p.fx.arm = 1.4;
@@ -553,7 +622,7 @@ var PW = {
   ribbit: { u(p) {
     const b = S.b, q = b.own;
     face(p, b);
-    const ok = q !== p && dist(b, p) < 15 && !(q && q.team === p.team) && !(q && q.dunk && q.dunk.mega) && !locked(b);
+    const ok = q !== p && dist(b, p) < 15 && !(q && q.team === p.team) && !sure(q) && !locked(b);
     p.fx.tongue = 0.36;
     p.tx = ok ? b.x : p.x + p.dx * 5;
     p.tz = ok ? b.z : p.z + p.dz * 5;
@@ -582,7 +651,7 @@ var PW = {
   gizmo: { u(p) {
     p.fx.magnet = 3;
     const q = S.b.own;
-    if (q && q.team !== p.team && dist(q, p) < 4.5 && !(q.dunk && q.dunk.mega)) {
+    if (q && q.team !== p.team && dist(q, p) < 4.5 && !sure(q)) {
       loose((p.x - q.x) * 2, 5, (p.z - q.z) * 2, q);
       ev("call", "Yoink");
     }
@@ -591,6 +660,7 @@ var PW = {
     const q = S.b.own && S.b.own.team !== p.team ? S.b.own : near(p, opp(p));
     if (dist(q, p) > 18) return;
     stun(q, 2.3);
+    if (!q.stun) return;
     q.fx.ice = q.stun;
     ev("frost", q.x, q.y, q.z);
     ev("call", "Frozen");
@@ -614,7 +684,7 @@ var PW = {
       p.y = q ? q.y : clamp(b.y - 1.6, 0, 2);
       p.gnd = false;
       p.vy = 0;
-      if (!(q && q.dunk && q.dunk.mega) && !locked(b)) {
+      if (!sure(q) && !locked(b)) {
         if (q) {
           q.ch = 0;
           q.dunk = q.mv = null;
@@ -649,6 +719,8 @@ var PW = {
   }, ai: (p) => S.b.own === p || foeBall(p, 4, 2) }
 };
 function power(p) {
+  if (S.ph === "play" && S.b.own === p && canSpin(p)) return spinShot(p);
+  if (p.sj) return;
   if (p.cd > 0 || p.stun || p.dunk || p.leap || p.hold || S.ph !== "play" || p.fx.leaf > 0 || PW[p.m.id].needsBall && S.b.own !== p) return;
   p.cd = p.m.cd;
   PW[p.m.id].u(p);
@@ -669,7 +741,7 @@ function scored(t, pts, by, kind, perfect, id) {
     ev("green", S.pl.indexOf(by));
   }
   const dn = id && DB[id].name;
-  ev("call", kind === "mega" ? "Royal " + dn.toLowerCase() : kind === "poster" ? "Poster, " + dn.toLowerCase() : kind === "dunk" ? dn : kind === "fire" ? "Fireball, +" + pts : kind === "hook" ? "Snow hook, " + pts + " points" : perfect ? pts > 2 ? "Swish, 3 points" : "Swish" : pts > 2 ? "3 points" : "Bucket");
+  ev("call", kind === "mega" ? "Royal " + dn.toLowerCase() : kind === "poster" ? "Poster, " + dn.toLowerCase() : kind === "dunk" ? dn : kind === "fire" ? "Fireball, +" + pts : kind === "hook" ? "Snow hook, " + pts + " points" : kind === "spin" ? "Spin shot, " + pts + " points" : perfect ? pts > 2 ? "Swish, 3 points" : "Swish" : pts > 2 ? "3 points" : "Bucket");
   if (S.ot) S.over = true;
 }
 var ZG = { paint: 1.25, mid: 1.1, corner: 1, three: 0.9, deep: 0.5, half: 0.2 };
@@ -680,8 +752,9 @@ function aim(p, D) {
   return clamp(w.c + off * (R() < 0.55 ? -1 : 1), 0.12, 1.17);
 }
 function think(p, dt) {
+  if (S.dev?.freeze && p.team) return { mx: 0, mz: 0 };
   const b = S.b, I = { mx: 0, mz: 0 }, d = dirOf(p.team), H = hoop(p), q = b.own, T = S.teams[p.team], D = p.team && S.o.foe !== "friend" || S.o.auto ? S.D : DIFF.pro, foe = near(p, opp(p)), gap = dist(foe, p), A = p.ai;
-  if (p.stun || p.dunk || p.hold) return I;
+  if (p.stun || p.dunk || p.hold || p.sj) return I;
   const per = (r) => R() < r * dt, go = (x, z, tol = 0.3) => {
     const ex = x - p.x, ez = z - p.z, l = hyp(ex, ez);
     if (l > tol) {
@@ -692,6 +765,7 @@ function think(p, dt) {
   };
   const spot = (r, a) => [H.x - d * r * Math.cos(a), clamp(r * Math.sin(a), -8.9, 8.9)];
   if (p.cd <= 0 && per(D.pw * (PW[p.m.id].quick ? 6 : 1.6)) && PW[p.m.id].ai(p)) I.power = 1;
+  if (q === p && p.spins && canSpin(p) && per(D.pw * 0.45)) I.power = 1;
   if (q === p) {
     const hdist = hd(p);
     A.held = (A.held || 0) + dt;
@@ -723,7 +797,7 @@ function think(p, dt) {
       const sx = -hz, sz = hx, w2 = Math.sin(S.time * 1.7 + p.i) > 0 ? 1 : -1;
       I.mx = I.mx * 0.55 + sx * w2 * 0.75;
       I.mz = I.mz * 0.55 + sz * w2 * 0.75;
-      if (per(D.dr * 2.6)) {
+      if (per(D.dr * 2.6 * (p.fx.slith > 0 ? 2.5 : 1))) {
         const r = R();
         I.dr = 1;
         if (r < 0.5) {
@@ -829,7 +903,7 @@ function step(state, dt = TICK) {
     S.time -= dt;
     if (S.time <= 0) {
       S.time = 0;
-      if (!S.ot && !(b.shot && b.shot.live) && !(b.own && b.own.dunk)) {
+      if (!S.ot && !(b.shot && b.shot.live) && !(b.own && (b.own.dunk || b.own.sj))) {
         ev("buzz");
         if (S.score[0] === S.score[1]) {
           S.ot = true;
@@ -859,6 +933,7 @@ function step(state, dt = TICK) {
   const live = S.ph === "play";
   for (const p of S.pl) {
     for (const k2 in p.fx) p.fx[k2] = Math.max(0, p.fx[k2] - dt);
+    p.up = Math.max(0, (p.up || 0) - dt);
     for (const k2 of ["stun", "stl", "safe", "sw", "mvc", "beat", "burst", "step", "hold"]) p[k2] = Math.max(0, p[k2] - dt);
     p.spam = Math.max(0, p.spam - dt * 0.75);
     p.got += dt;
@@ -891,6 +966,14 @@ function step(state, dt = TICK) {
     if (p.fx.push > 0) spd *= 1.6;
     if (p.burst > 0 && !p.mv) spd *= 1.28;
     if (p.beat > 0) spd *= 0.22;
+    if (S.dev && k) {
+      spd *= S.dev.spd;
+      if (S.dev.inf) {
+        p.cd = 0;
+        if (p.m.id === "slack") p.spins = SPIN.uses;
+      }
+      if (S.dev.god) p.beat = 0;
+    }
     for (const e of S.ent) if (e.k === "ink" && e.team !== p.team && dist(p, e) < 2.7 && p.y < 2) {
       p.ink = true;
       spd *= 0.3;
@@ -899,6 +982,12 @@ function step(state, dt = TICK) {
       const f = Math.exp(-3.5 * dt);
       p.vx *= f;
       p.vz *= f;
+    } else if (p.sj) {
+      if (b.own === p) spinStep(p, dt);
+      else {
+        p.sj = null;
+        p.fx.spinj = 0;
+      }
     } else if (!p.dunk && !p.leap) {
       if (I.power) power(p);
       if (I.jump) jump(p);
@@ -968,6 +1057,7 @@ function step(state, dt = TICK) {
         p.hit.add(q);
         const had = b.own === q, ram = p.fx.ram > 0, f = ram ? 10 : 3;
         stun(q, ram ? 1.5 : 1.2, p.dx * f, p.dz * f, ram ? 4 : 2.5);
+        if (!q.stun) continue;
         ev("hit", q.x, q.y, q.z);
         ev("call", ram ? "Bonk" : "Wipeout");
         if (had && !ram) give(p);
@@ -978,7 +1068,7 @@ function step(state, dt = TICK) {
       for (const q of opp(p)) if (!q.stun && dist(q, p) < 1.2 && Math.abs(q.y - p.y) < 1.5) {
         const [x, z] = to(p, q);
         stun(q, 1, x * 7, z * 7, 3);
-        ev("hit", q.x, q.y, q.z);
+        if (q.stun) ev("hit", q.x, q.y, q.z);
       }
     }
     if (p.leap) {
@@ -1061,7 +1151,7 @@ function step(state, dt = TICK) {
     } else {
       let g = GR;
       if (p.fx.flutter > 0 && p.vy < 0) g *= 0.3;
-      if (p.ch && p.vy < 1.5) g *= 0.55;
+      if ((p.ch || p.sj) && p.vy < 1.5) g *= 0.55;
       p.vy -= g * dt;
       p.y += p.vy * dt;
       p.x += p.vx * dt;
@@ -1122,7 +1212,7 @@ function step(state, dt = TICK) {
     e.t += dt;
     if (e.k === "hole") {
       let fl = false;
-      for (const q of opp(e.p)) if (!(q.dunk && q.dunk.mega) && dist(q, e) < 8) {
+      for (const q of opp(e.p)) if (!sure(q) && dist(q, e) < 8) {
         const [x, z] = to(q, e), m = Math.min(6 * dt, dist(q, e));
         q.x += x * m;
         q.z += z * m;
@@ -1179,8 +1269,9 @@ function ballStep(dt, live) {
     p.dr = o + dt * (hyp(p.vx, p.vz) > 0.6 ? 6.6 : 5.4);
     let l = heldLocal(p);
     if (p.ch) l = [0.2, 1.4 + Math.min(1, meter(p)) * 1.55, 0];
+    if (p.sj) l = [0.2, 1.4 + p.sj.t / SPIN.d * 1.6, 0];
     if (p.dunk) l = [0.3, 2.8, 0];
-    if (p.gnd && !p.ch && Math.floor(o / PI2 + 0.5) !== Math.floor(p.dr / PI2 + 0.5)) ev("bounce", 3);
+    if (p.gnd && !p.ch && !p.sj && Math.floor(o / PI2 + 0.5) !== Math.floor(p.dr / PI2 + 0.5)) ev("bounce", 3);
     b.x = p.x + p.dx * l[0] + p.dz * l[2];
     b.z = p.z + p.dz * l[0] - p.dx * l[2];
     b.y = p.y + l[1];
@@ -1213,7 +1304,7 @@ function ballStep(dt, live) {
     b.vx *= 0.9;
     b.vz *= 0.9;
     b.shot = b.to = null;
-    b.fire = b.snow = false;
+    b.fire = b.snow = b.spin = false;
   }
   if (Math.abs(b.x) > WX - BR) {
     b.x = sgn(b.x) * (WX - BR);
@@ -1284,7 +1375,7 @@ function ballStep(dt, live) {
       b.vy = -4;
       b.shot = null;
       b.no = null;
-      scored(t, o && o.team === t ? o.pts : 2, o && o.by, o && o.fire ? "fire" : o && o.hook ? "hook" : "", o && o.perfect && o.live);
+      scored(t, o && o.team === t ? o.pts : 2, o && o.by, o && o.fire ? "fire" : o && o.spin ? "spin" : o && o.hook ? "hook" : "", o && o.perfect && o.live);
       return;
     }
   }
@@ -1341,11 +1432,89 @@ function pack(s) {
     sc: s.score,
     w: s.win ?? -1,
     ev: ev2,
-    p: s.pl.map((p) => [r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vy), r2(p.vz), r2(p.dx), r2(p.dz), p.gnd ? 1 : 0, r2(p.stun), r2(p.stun0), p.ch, r2(p.chT), r2(p.cd), p.dunk ? [DK.indexOf(p.dunk.id), r2(p.dunk.t / p.dunk.d), p.dunk.mega ? 1 : 0] : 0, p.mv ? [MK.indexOf(p.mv.k), r2(p.mv.t / p.mv.d), p.mv.h0] : 0, p.handS ?? -1, r2(p.sw), r2(p.hold), r2(p.dr % (PI2 * 20)), FX.map((k) => r2(p.fx[k] || 0)), r2(p.tx), r2(p.ty), r2(p.tz), p.ink ? 1 : 0, r2(p.step), r2(p.got > 9 ? 9 : p.got), r2(p.mvg || 0), r2(p.beat), p.pts, p.blk, p.ste]),
-    b: [r2(b.x), r2(b.y), r2(b.z), r2(b.vx), r2(b.vy), r2(b.vz), b.own ? s.pl.indexOf(b.own) : -1, b.fire ? 1 : b.snow ? 2 : 0],
+    p: s.pl.map((p) => [r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vy), r2(p.vz), r2(p.dx), r2(p.dz), p.gnd ? 1 : 0, r2(p.stun), r2(p.stun0), p.ch, r2(p.chT), r2(p.cd), p.dunk ? [DK.indexOf(p.dunk.id), r2(p.dunk.t / p.dunk.d), p.dunk.mega ? 1 : 0] : 0, p.mv ? [MK.indexOf(p.mv.k), r2(p.mv.t / p.mv.d), p.mv.h0] : 0, p.handS ?? -1, r2(p.sw), r2(p.hold), r2(p.dr % (PI2 * 20)), FX.map((k) => r2(p.fx[k] || 0)), r2(p.tx), r2(p.ty), r2(p.tz), p.ink ? 1 : 0, r2(p.step), r2(p.got > 9 ? 9 : p.got), r2(p.mvg || 0), r2(p.beat), p.pts, p.blk, p.ste, p.spins]),
+    b: [r2(b.x), r2(b.y), r2(b.z), r2(b.vx), r2(b.vy), r2(b.vz), b.own ? s.pl.indexOf(b.own) : -1, b.fire ? 1 : b.snow ? 2 : b.spin ? 3 : 0],
     e: s.ent.map((e) => [e.id, e.k, r2(e.x), r2(e.z), r2(e.l), r2(e.t), e.team, r2(e.nx), r2(e.nz)])
   };
 }
+
+// src/devauth.js
+var SALT = "bfe9c5e75a85c78281efa212";
+var HASH = "134bd0e91c7e749caf3485562dd5d3d1673d3fff03c178abdfd313ac7f23aff5";
+var ROUNDS = 3e4;
+var K = [];
+var H0 = [];
+{
+  let n = 2, c = 0;
+  const f = (x) => (x - Math.floor(x)) * 4294967296 | 0;
+  while (c < 64) {
+    let p = true;
+    for (let i = 2; i * i <= n; i++) if (n % i === 0) {
+      p = false;
+      break;
+    }
+    if (p) {
+      if (c < 8) H0.push(f(Math.sqrt(n)));
+      K.push(f(Math.cbrt(n)));
+      c++;
+    }
+    n++;
+  }
+}
+var W = new Int32Array(64);
+function sha256(bytes) {
+  const l = bytes.length, N = ((l + 8 >> 6) + 1) * 64, m = new Uint8Array(N);
+  m.set(bytes);
+  m[l] = 128;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(N - 4, l * 8);
+  dv.setUint32(N - 8, Math.floor(l / 536870912));
+  const h = H0.slice();
+  for (let o2 = 0; o2 < N; o2 += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getInt32(o2 + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const a2 = W[i - 15], b2 = W[i - 2];
+      W[i] = W[i - 16] + ((a2 >>> 7 | a2 << 25) ^ (a2 >>> 18 | a2 << 14) ^ a2 >>> 3) + W[i - 7] + ((b2 >>> 17 | b2 << 15) ^ (b2 >>> 19 | b2 << 13) ^ b2 >>> 10) | 0;
+    }
+    let [a, b, c, d, e, f, g, k] = h;
+    for (let i = 0; i < 64; i++) {
+      const t = k + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + (e & f ^ ~e & g) + K[i] + W[i] | 0, u = ((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + (a & b ^ a & c ^ b & c) | 0;
+      k = g;
+      g = f;
+      f = e;
+      e = d + t | 0;
+      d = c;
+      c = b;
+      b = a;
+      a = t + u | 0;
+    }
+    [a, b, c, d, e, f, g, k].forEach((v, i) => h[i] = h[i] + v | 0);
+  }
+  const out = new Uint8Array(32), o = new DataView(out.buffer);
+  h.forEach((v, i) => o.setInt32(i * 4, v));
+  return out;
+}
+var hex = (b) => [...b].map((v) => v.toString(16).padStart(2, "0")).join("");
+async function hashOf(pw, salt = SALT) {
+  const e = new TextEncoder(), s = e.encode(salt);
+  let h = sha256(e.encode(salt + "\0" + pw));
+  const b = new Uint8Array(32 + s.length);
+  b.set(s, 32);
+  for (let i = 0; i < ROUNDS; i++) {
+    b.set(h);
+    h = sha256(b);
+    if (i % 600 === 599) await new Promise((r) => setTimeout(r, 0));
+  }
+  return hex(h);
+}
+var sameText = (a, b) => {
+  a = String(a);
+  b = String(b);
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+};
+var checkPassword = async (pw) => typeof pw === "string" && pw.length < 200 && sameText(await hashOf(pw), HASH);
 
 // server.flat.js
 var PORT = process.env.PORT || 3e3;
@@ -1456,13 +1625,55 @@ function finish(r) {
   r.startAt = null;
   tell(r);
 }
+var born = Date.now();
+var cost = 0;
+var fails = 0;
+setInterval(() => {
+  fails = 0;
+}, 6e4).unref();
+var status = () => ({
+  up: Math.round((Date.now() - born) / 1e3),
+  mem: Math.round(process.memoryUsage().rss / 1048576),
+  cost: Math.round(cost * 100) / 100,
+  online: io.engine.clientsCount,
+  rooms: [...rooms.values()].map((r) => ({ code: r.code, pub: r.pub, size: r.size, live: !!r.match, time: r.match ? Math.ceil(r.match.time) : 0, score: r.match ? r.match.score : null, players: r.players.map((p) => ({ sid: p.sock.id, name: p.name, id: p.id, team: p.team })) }))
+});
+var DEV = {
+  say(d) {
+    const t = String(d.text ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 160);
+    if (t) io.emit("say", t);
+  },
+  kick(d) {
+    const s = io.sockets.sockets.get(String(d.sid));
+    if (s) {
+      s.emit("closed", "You were removed from the room.");
+      leave(s);
+    }
+  },
+  end(d) {
+    const r = rooms.get(String(d.code));
+    if (r?.match) r.match.ph = "over";
+  },
+  time(d) {
+    const r = rooms.get(String(d.code));
+    if (r?.match && Number.isFinite(d.add)) r.match.time = Math.max(1, Math.min(600, r.match.time + d.add));
+  },
+  close(d) {
+    const r = rooms.get(String(d.code));
+    if (r) for (const p of [...r.players]) {
+      p.sock.emit("closed", "This room was closed.");
+      leave(p.sock);
+    }
+  }
+};
 io.on("connection", (sock) => {
   let budget = 140;
   const refill = setInterval(() => budget = 140, 1e3);
   const on = (ev2, f) => sock.on(ev2, (...a) => {
     if (--budget < 0) return;
     try {
-      f(...a);
+      const r = f(...a);
+      r?.catch?.((e) => console.error(ev2, e.message));
     } catch (e) {
       console.error(ev2, e.message);
     }
@@ -1532,6 +1743,25 @@ io.on("connection", (sock) => {
     p.inp.mx = x / l;
     p.inp.mz = z / l;
   });
+  on("dev", async (op, d, done) => {
+    const reply = typeof done === "function" ? done : () => {
+    };
+    if (op === "login") {
+      if (sock.data.busy || fails >= 20 || (sock.data.fails || 0) >= 5) return reply({ ok: false, wait: true });
+      sock.data.busy = true;
+      const pw = d?.pw, ok = typeof pw === "string" && (process.env.DEV_PASSWORD ? sameText(pw, process.env.DEV_PASSWORD) : await checkPassword(pw));
+      sock.data.busy = false;
+      if (!ok) {
+        fails++;
+        sock.data.fails = (sock.data.fails || 0) + 1;
+      } else sock.data.fails = 0;
+      sock.data.dev = ok;
+      return reply({ ok });
+    }
+    if (!sock.data.dev) return reply({ ok: false });
+    if (Object.hasOwn(DEV, op)) DEV[op](d && typeof d === "object" ? d : {});
+    reply({ ok: true, status: status() });
+  });
   sock.on("disconnect", () => {
     clearInterval(refill);
     leave(sock);
@@ -1543,6 +1773,7 @@ setInterval(() => {
   const now = performance.now();
   acc = Math.min(0.25, acc + (now - last) / 1e3);
   last = now;
+  const t0 = performance.now();
   while (acc >= TICK) {
     acc -= TICK;
     for (const r of rooms.values()) if (r.match) {
@@ -1555,5 +1786,6 @@ setInterval(() => {
       if (over) finish(r);
     }
   }
+  cost = cost * 0.98 + (performance.now() - t0) * 0.02;
 }, 1e3 / 60);
 http.listen(PORT, () => console.log(`Mascotball is running at http://localhost:${PORT}`));
